@@ -1,0 +1,138 @@
+<div class="app-container">
+  <!-- Snackbar Notification -->
+  @if (errorMessage()) {
+    <div class="snackbar error">
+      <span class="icon-info"></span>
+      {{ errorMessage() }}
+    </div>
+  }
+
+  <main class="content">
+    @if (hasLeft()) {
+      <div class="left-screen">
+        <div class="left-card">
+          <h1>You left the meeting</h1>
+          <p>Everyone else is still there. You can rejoin or go back to home.</p>
+          <div class="left-actions">
+            <button class="rejoin-btn" (click)="rejoin()">Return to home</button>
+          </div>
+        </div>
+      </div>
+    } @else if (showPopup()) {
+      <div class="minimal-landing">
+        <div class="join-card shadow-card">
+          <h2>Join a Room</h2>
+          
+          <div class="field">
+            <label for="room-id">Room Name</label>
+            <input id="room-id" type="text" [(ngModel)]="room" placeholder="Enter room name" />
+          </div>
+
+          <div class="field">
+            <label for="identity">Your Name</label>
+            <input id="identity" type="text" [(ngModel)]="identity" placeholder="Enter your name" />
+          </div>
+
+          <div class="actions">
+            <!-- Buttons are now always clickable to trigger the snackbar validation -->
+            <button class="primary-btn" (click)="connect()">
+              Join Meeting
+            </button>
+            <button class="secondary-btn" (click)="startInstantMeeting()">
+              Start Instant Meeting
+            </button>
+          </div>
+        </div>
+      </div>
+    } @else {
+      <!-- ... (Rest of meeting UI stays same) -->
+      <div class="minimal-conference">
+        <header class="minimal-header">
+           <div class="meeting-details" (click)="copyLink()">
+             <span class="room-name">{{ room() }}</span>
+             <span class="icon-copy"></span>
+           </div>
+           <div class="status-pill" [class]="connectionState()">{{ connectionState() }}</div>
+        </header>
+
+        @if (isScreenSharing()) {
+          <div class="presenting-overlay">
+            <div class="presenting-content">
+              <span class="icon-screen"></span>
+              <span>You are presenting your screen</span>
+              <button (click)="toggleScreen()" class="stop-btn">Stop sharing</button>
+            </div>
+          </div>
+        }
+
+        <div class="grid-container">
+          @for (p of allParticipants; track p.sid; let i = $index) {
+            <app-participant 
+              [participant]="p"
+              [isHost]="i === 0 && allParticipants.length > 1">
+            </app-participant>
+          } @empty {
+            <div class="loader">Waiting for others to join...</div>
+          }
+        </div>
+
+        @if (showParticipantsList()) {
+          <div class="participants-sidebar">
+            <div class="sidebar-header">
+              <h3>Participants ({{ allParticipants.length }})</h3>
+              <button class="close-btn" (click)="toggleParticipants()">×</button>
+            </div>
+            <div class="sidebar-content">
+              @for (p of allParticipants; track p.sid; let i = $index) {
+                <div class="participant-row">
+                  <div class="avatar-sm">{{ p.identity.charAt(0).toUpperCase() }}</div>
+                  <div class="participant-info">
+                    <span class="name">{{ p.identity }} {{ p.sid === livekit.room?.localParticipant?.sid ? '(You)' : '' }}</span>
+                    @if (i === 0 && allParticipants.length > 1) {
+                      <span class="host-badge">Host</span>
+                    }
+                  </div>
+                  <div class="participant-stats">
+                    <span [class]="p.isMicrophoneEnabled ? 'icon-mic-sm' : 'icon-mic-off-sm'"></span>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        <div class="minimal-controls">
+          <button class="tool-btn" (click)="toggleParticipants()" [class.active]="showParticipantsList()">
+            <span class="icon-people"></span>
+          </button>
+          
+          <div class="divider-v"></div>
+
+          <button class="tool-btn me" (click)="toggleMic()">
+            @if (isMuted()) {
+              <span class="icon-mic-off"></span>
+            } @else {
+              <span class="icon-mic"></span>
+            }
+          </button>
+          
+          <button class="tool-btn" [class.off]="isCameraOff()" (click)="toggleCamera()">
+            @if (!isCameraOff()) {
+              <span class="icon-video"></span>
+            } @else {
+              <span class="icon-video-off"></span>
+            }
+          </button>
+
+          <button class="tool-btn sh" [class.active]="isScreenSharing()" (click)="toggleScreen()">
+            <span class="icon-screen"></span>
+          </button>
+
+          <button class="tool-btn hangup" (click)="leave()">
+            <span class="icon-hangup"></span>
+          </button>
+        </div>
+      </div>
+    }
+  </main>
+</div>
