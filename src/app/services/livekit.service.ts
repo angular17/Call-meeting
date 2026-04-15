@@ -30,15 +30,23 @@ export class LivekitService {
         height: 720,
         frameRate: 30,
       }
+    },
+    audioCaptureDefaults: {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
     }
   });
   
   public connectionState = signal<ConnectionState>(ConnectionState.Disconnected);
   public allParticipants = signal<Participant[]>([]);
   public isMicEnabled = signal(true);
-  public isCamEnabled = signal(true);
+  public isCamEnabled = signal(false);
   public tracks = signal<ParticipantTrack[]>([]);
+  public pinnedSids = signal<string[]>([]);
   public errorMessage = signal<string | null>(null);
+  public hasCamera = signal<boolean>(true);
+  public hasMic = signal<boolean>(true);
 
   constructor() {
     this.setupRoomListeners();
@@ -93,11 +101,16 @@ export class LivekitService {
   }
 
   private addTrack(track: Track, participant: Participant) {
-    const isLocal = participant.sid === this.room.localParticipant?.sid;
-    
-    // 1. ONLY play audio from other people (remote participants)
-    // NEVER attach your own audio track, or you will hear yourself (Echo)
-    if (track.kind === 'audio' && !isLocal) {
+    if (track.kind === 'audio') {
+      const isLocalUser = participant.isLocal || participant.identity.includes('(You)');
+      const trackId = (track as any).sid || 'no-id';
+
+      if (isLocalUser) {
+        console.warn(`[AUDIO SAFETY] !!! BLOCKED local audio for: ${participant.identity} (ID: ${trackId})`);
+        return;
+      }
+
+      console.log(`[AUDIO SAFETY] !!! ATTACHING remote audio for: ${participant.identity} (ID: ${trackId})`);
       track.attach(); 
     }
     
@@ -119,19 +132,25 @@ export class LivekitService {
       this.errorMessage.set(null);
       await this.room.connect(url, token);
       
-      // Enable Audio/Video individually to avoid "device not found" errors if one is missing
-      let hasHardware = false;
-      try {
-        await this.room.localParticipant.setMicrophoneEnabled(true);
-        hasHardware = true;
-      } catch (e) { console.warn('No microphone found'); }
+      // Check hardware availability
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      this.hasCamera.set(devices.some(d => d.kind === 'videoinput'));
+      this.hasMic.set(devices.some(d => d.kind === 'audioinput'));
 
-      try {
-        await this.room.localParticipant.setCameraEnabled(true);
-        hasHardware = true;
-      } catch (e) { console.warn('No camera found'); }
+      // Enable Audio individually, Video stays off by default
+      if (this.hasMic()) {
+        try {
+          await this.room.localParticipant.setMicrophoneEnabled(true);
+        } catch (e) { console.warn('Microphone error', e); }
+      }
 
-      if (!hasHardware) {
+      if (this.hasCamera()) {
+        try {
+          await this.room.localParticipant.setCameraEnabled(false);
+        } catch (e) { console.warn('Camera error', e); }
+      }
+
+      if (!this.hasMic() && !this.hasCamera()) {
         this.errorMessage.set('Connected, but could not find any audio or video devices.');
       }
     } catch (error: any) {
@@ -162,6 +181,12 @@ export class LivekitService {
     } else {
       await this.room.localParticipant.setScreenShareEnabled(false);
     }
+  }
+
+  togglePin(sid: string) {
+    this.pinnedSids.update(prev => 
+      prev.includes(sid) ? prev.filter(s => s !== sid) : [...prev, sid]
+    );
   }
 
   async disconnect() {

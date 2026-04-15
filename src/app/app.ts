@@ -16,8 +16,8 @@ import { ConnectionState, Participant } from 'livekit-client';
 export class App {
   public livekit = inject(LivekitService);
 
-  public backendUrl = signal(globalThis.location.origin.includes('localhost:4200') ? 'http://localhost:3000' : globalThis.location.origin);
-  public url = signal('wss://web-rtc-syiepkib.livekit.cloud');
+  public backendUrl = signal('http://localhost:3100');
+  public url = signal('ws://localhost:7880');
   public room = signal('Amplify');
   public identity = signal('');
   public token = signal('');
@@ -28,18 +28,28 @@ export class App {
   public participants = computed(() => {
     const all = this.livekit.allParticipants();
     
-    // Sort: Hosts always first, then by join time
+    // Sort: Earliest joiner stays at index 0 (The "Host")
     return [...all].sort((a, b) => {
-      const aIsHost = a.identity.toLowerCase().includes('host');
-      const bIsHost = b.identity.toLowerCase().includes('host');
-      
-      if (aIsHost && !bIsHost) return -1;
-      if (!aIsHost && bIsHost) return 1;
-
-      const aTime = a.joinedAt?.getTime() || Date.now();
-      const bTime = b.joinedAt?.getTime() || Date.now();
-      return aTime - bTime;
+      const aTime = a.joinedAt?.getTime() ?? 0;
+      const bTime = b.joinedAt?.getTime() ?? 0;
+      if (aTime !== bTime) {
+        return aTime - bTime;
+      }
+      return a.sid.localeCompare(b.sid);
     });
+  });
+
+  public pinnedSids = this.livekit.pinnedSids;
+  public hasPins = computed(() => this.pinnedSids().length > 0);
+
+  public pinnedParticipants = computed(() => {
+    const pins = this.pinnedSids();
+    return this.participants().filter(p => pins.includes(p.sid));
+  });
+
+  public unpinnedParticipants = computed(() => {
+    const pins = this.pinnedSids();
+    return this.participants().filter(p => !pins.includes(p.sid));
   });
 
   public isScreenSharing = signal(false);
@@ -53,6 +63,7 @@ export class App {
   public activeTab = signal<'people' | 'chat'>('people');
   public currentTime = signal(new Date());
   public showParticipantsList = signal(false);
+  public showCameraPopover = signal(false);
   public errorMessage = this.livekit.errorMessage;
 
   get allParticipants() {
@@ -105,7 +116,7 @@ export class App {
       await this.livekit.connect(this.url(), this.token());
       
       this.livekit.isMicEnabled.set(true);
-      this.livekit.isCamEnabled.set(true);
+      this.livekit.isCamEnabled.set(false);
       this.isScreenSharing.set(false);
     } catch (error: any) {
       this.showPopup.set(true);
@@ -143,8 +154,16 @@ export class App {
   }
 
   async toggleScreen() {
-    this.isScreenSharing.set(!this.isScreenSharing());
-    await this.livekit.toggleScreenShare(this.isScreenSharing());
+    try {
+      const nextState = !this.isScreenSharing();
+      await this.livekit.toggleScreenShare(nextState);
+      this.isScreenSharing.set(nextState);
+    } catch (e: any) {
+      // If the user cancelled, LiveKit/Browser throws an error.
+      // We catch it here so 'isScreenSharing' stays false.
+      console.log('Screen share cancelled or failed:', e.message);
+      this.isScreenSharing.set(this.livekit.room.localParticipant.isScreenShareEnabled);
+    }
   }
 
   async leave() {

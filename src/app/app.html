@@ -55,25 +55,26 @@
            <div class="status-pill" [class]="connectionState()">{{ connectionState() }}</div>
         </header>
 
-        @if (isScreenSharing()) {
-          <div class="presenting-overlay">
-            <div class="presenting-content">
-              <span class="icon-screen"></span>
-              <span>You are presenting your screen</span>
-              <button (click)="toggleScreen()" class="stop-btn">Stop sharing</button>
+        <!-- Dynamic Layout based on Pinning -->
+        <div class="meeting-layout" [class.sidebar-open]="showParticipantsList()">
+          @if (hasPins()) {
+            <div class="pinned-row">
+              @for (p of pinnedParticipants(); track p.sid) {
+                <app-participant [participant]="p" [isHost]="false"></app-participant>
+              }
             </div>
-          </div>
-        }
-
-        <div class="grid-container">
-          @for (p of allParticipants; track p.sid; let i = $index) {
-            <app-participant 
-              [participant]="p"
-              [isHost]="i === 0 && allParticipants.length > 1">
-            </app-participant>
-          } @empty {
-            <div class="loader">Waiting for others to join...</div>
           }
+
+          <div class="roster-view" [class.has-pins]="hasPins()">
+            @for (p of unpinnedParticipants(); track p.sid; let i = $index) {
+              <app-participant 
+                [participant]="p"
+                [isHost]="i === 0 && !hasPins() && participants().length > 1">
+              </app-participant>
+            } @empty {
+              <div class="loader">Waiting for others to join...</div>
+            }
+          </div>
         </div>
 
         @if (showParticipantsList()) {
@@ -87,7 +88,7 @@
                 <div class="participant-row">
                   <div class="avatar-sm">{{ p.identity.charAt(0).toUpperCase() }}</div>
                   <div class="participant-info">
-                    <span class="name">{{ p.identity }} {{ p.sid === livekit.room?.localParticipant?.sid ? '(You)' : '' }}</span>
+                    <span class="name">{{ p.identity }} {{ p.sid === livekit.room.localParticipant.sid ? '(You)' : '' }}</span>
                     @if (i === 0 && allParticipants.length > 1) {
                       <span class="host-badge">Host</span>
                     }
@@ -102,13 +103,19 @@
         }
 
         <div class="minimal-controls">
-          <button class="tool-btn" (click)="toggleParticipants()" [class.active]="showParticipantsList()">
+          <button class="tool-btn pos-relative" (click)="toggleParticipants()" 
+                  [class.active]="showParticipantsList()" 
+                  data-tooltip="Show participants">
             <span class="icon-people"></span>
+            @if (participants().length > 0) {
+              <span class="btn-badge">{{ participants().length }}</span>
+            }
           </button>
           
           <div class="divider-v"></div>
 
-          <button class="tool-btn me" (click)="toggleMic()">
+          <button class="tool-btn me" (click)="toggleMic()" 
+                  [attr.data-tooltip]="isMuted() ? 'Turn on microphone' : 'Mute microphone'">
             @if (isMuted()) {
               <span class="icon-mic-off"></span>
             } @else {
@@ -116,19 +123,38 @@
             }
           </button>
           
-          <button class="tool-btn" [class.off]="isCameraOff()" (click)="toggleCamera()">
-            @if (!isCameraOff()) {
-              <span class="icon-video"></span>
-            } @else {
-              <span class="icon-video-off"></span>
-            }
-          </button>
+          <div class="tool-btn-wrapper">
+            <button class="tool-btn" [class.off]="isCameraOff()" 
+                    (click)="livekit.hasCamera() ? toggleCamera() : showCameraPopover.set(true)"
+                    [attr.data-tooltip]="!livekit.hasCamera() ? 'Camera not found' : (isCameraOff() ? 'Turn on camera' : 'Turn off camera')">
+              @if (!isCameraOff()) {
+                <span class="icon-video"></span>
+              } @else {
+                <span class="icon-video-off"></span>
+              }
+              @if (!livekit.hasCamera()) {
+                <span class="warn-badge">i</span>
+              }
+            </button>
 
-          <button class="tool-btn sh" [class.active]="isScreenSharing()" (click)="toggleScreen()">
+            @if (showCameraPopover() && !livekit.hasCamera()) {
+              <div class="camera-popover">
+                <div class="popover-header">
+                  <span class="icon-info-warn"></span>
+                  <strong>Camera not found</strong>
+                  <button class="close-popover" (click)="showCameraPopover.set(false)">×</button>
+                </div>
+                <p>Make sure your camera is plugged in</p>
+              </div>
+            }
+          </div>
+
+          <button class="tool-btn sh" [class.active]="isScreenSharing()" (click)="toggleScreen()"
+                  [attr.data-tooltip]="isScreenSharing() ? 'Stop sharing' : 'Share screen'">
             <span class="icon-screen"></span>
           </button>
 
-          <button class="tool-btn hangup" (click)="leave()">
+          <button class="tool-btn hangup" (click)="leave()" data-tooltip="Leave meeting">
             <span class="icon-hangup"></span>
           </button>
         </div>

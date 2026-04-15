@@ -5,10 +5,10 @@ const { AccessToken } = require('livekit-server-sdk');
 
 const path = require('path');
 const app = express();
-const port = process.env.PORT || 3000;
+const port = process.env.PORT || 3100;
 const apiKey = process.env.LIVEKIT_API_KEY;
 const apiSecret = process.env.LIVEKIT_API_SECRET;
-const livekitUrl = process.env.LIVEKIT_URL || 'wss://web-rtc-syiepkib.livekit.cloud';
+const livekitUrl = process.env.LIVEKIT_URL;
 
 if (!apiKey || !apiSecret) {
   console.error('Missing LIVEKIT_API_KEY or LIVEKIT_API_SECRET in environment');
@@ -26,6 +26,11 @@ app.get('/token', async (req, res) => {
   const room = String(req.query.room || 'Amplify');
   const identity = String(req.query.identity || `user-${Math.floor(Math.random() * 10000)}`);
 
+  const requestHost = req.get('host')?.split(':')[0] || 'localhost';
+  const requestProtocol = req.protocol === 'https' ? 'wss' : 'ws';
+  const defaultLivekitUrl = `${requestProtocol}://${requestHost}:7880`;
+  const tokenUrl = livekitUrl || defaultLivekitUrl;
+
   try {
     const at = new AccessToken(apiKey, apiSecret, {
       identity,
@@ -34,7 +39,7 @@ app.get('/token', async (req, res) => {
     at.addGrant({ room, roomJoin: true });
     const token = await at.toJwt();
 
-    res.json({ token, url: livekitUrl });
+    res.json({ token, url: tokenUrl });
   } catch (error) {
     console.error('Failed to create LiveKit access token:', error);
     res.status(500).json({ error: 'Failed to create LiveKit access token' });
