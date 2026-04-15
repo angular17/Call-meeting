@@ -55,26 +55,29 @@
            <div class="status-pill" [class]="connectionState()">{{ connectionState() }}</div>
         </header>
 
-        <!-- Dynamic Layout based on Pinning -->
+        <!-- Main stage + side rail layout -->
         <div class="meeting-layout" [class.sidebar-open]="showParticipantsList()">
-          @if (hasPins()) {
-            <div class="pinned-row">
-              @for (p of pinnedParticipants(); track p.sid) {
-                <app-participant [participant]="p" [isHost]="false"></app-participant>
-              }
+          @if (mainStageParticipant(); as mainParticipant) {
+            <div class="stage-layout">
+              <section class="main-stage">
+                <app-participant [participant]="mainParticipant" [isHost]="false"></app-participant>
+              </section>
+
+              <aside class="side-rail">
+                @for (p of sideRailParticipants(); track p.sid) {
+                  <div class="side-rail-card">
+                    <app-participant [participant]="p" [isHost]="false"></app-participant>
+                  </div>
+                } @empty {
+                  <div class="loader">Waiting for others to join...</div>
+                }
+              </aside>
+            </div>
+          } @else {
+            <div class="empty-state">
+              <div class="loader">Waiting for others to join...</div>
             </div>
           }
-
-          <div class="roster-view" [class.has-pins]="hasPins()">
-            @for (p of unpinnedParticipants(); track p.sid; let i = $index) {
-              <app-participant 
-                [participant]="p"
-                [isHost]="i === 0 && !hasPins() && participants().length > 1">
-              </app-participant>
-            } @empty {
-              <div class="loader">Waiting for others to join...</div>
-            }
-          </div>
         </div>
 
         @if (showParticipantsList()) {

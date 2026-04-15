@@ -3,7 +3,6 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LivekitService } from './services/livekit.service';
 import { ParticipantComponent } from './components/participant.component';
-import { ConnectionState, Participant } from 'livekit-client';
 
 @Component({
   selector: 'app-root',
@@ -16,7 +15,7 @@ import { ConnectionState, Participant } from 'livekit-client';
 export class App {
   public livekit = inject(LivekitService);
 
-  public backendUrl = signal('http://localhost:3100');
+  public backendUrl = signal(globalThis.location.origin);
   public url = signal('ws://localhost:7880');
   public room = signal('Amplify');
   public identity = signal('');
@@ -44,12 +43,27 @@ export class App {
 
   public pinnedParticipants = computed(() => {
     const pins = this.pinnedSids();
-    return this.participants().filter(p => pins.includes(p.sid));
+    return this.participants().filter((p) => pins.includes(p.sid));
   });
 
-  public unpinnedParticipants = computed(() => {
+  public mainStageParticipant = computed(() => {
     const pins = this.pinnedSids();
-    return this.participants().filter(p => !pins.includes(p.sid));
+    const all = this.participants();
+    if (!all.length) return null;
+
+    // First pinned user gets the large main stage.
+    if (pins.length) {
+      return all.find((p) => p.sid === pins[0]) ?? all[0];
+    }
+
+    // Default behavior: earliest joiner remains on stage.
+    return all[0];
+  });
+
+  public sideRailParticipants = computed(() => {
+    const main = this.mainStageParticipant();
+    if (!main) return [];
+    return this.participants().filter((p) => p.sid !== main.sid);
   });
 
   public isScreenSharing = signal(false);

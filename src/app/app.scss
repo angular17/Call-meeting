@@ -96,53 +96,51 @@ body {
         margin-right: 320px; /* Make room for the text list */
       }
 
-      .pinned-row {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-        gap: 0.75rem;
-        align-items: center;
-        justify-items: center;
-        min-height: 0;
-
-        app-participant {
-          width: 100%;
-          max-width: 300px;
-          min-width: 220px;
-          aspect-ratio: 4 / 3;
-        }
-      }
-
-      .roster-view {
+      .stage-layout {
         flex: 1;
         min-height: 0;
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        grid-template-columns: minmax(0, 1fr) 280px;
         gap: 0.75rem;
-        overflow-y: auto;
-        justify-items: center;
-        align-content: flex-start;
-        padding-bottom: 1rem;
+      }
+
+      .main-stage {
+        min-height: 0;
+        height: 100%;
 
         app-participant {
           width: 100%;
-          max-width: 260px;
-          min-width: 220px;
-          aspect-ratio: 4 / 3;
+          height: 100%;
         }
+      }
 
-        &:has(> :only-child) {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          
-          app-participant {
-            width: 90%;
-            height: 90%;
-            max-width: 1200px;
-            max-height: 80vh;
-            aspect-ratio: 16 / 9;
-          }
+      .side-rail {
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        overflow-y: auto;
+        padding-right: 0.2rem;
+      }
+
+      .side-rail-card {
+        width: 100%;
+        min-height: 140px;
+        height: 160px;
+        flex: 0 0 auto;
+
+        app-participant {
+          width: 100%;
+          height: 100%;
         }
+      }
+
+      .empty-state {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
       }
     }
 
@@ -153,6 +151,28 @@ body {
       display: flex; flex-direction: column; align-items: center; gap: 1rem; color: var(--text);
       span:nth-child(2) { font-size: 1.2rem; font-weight: 500; }
       .stop-btn { background: var(--primary); color: white; border: none; padding: 0.6rem 2rem; border-radius: 4px; cursor: pointer; }
+    }
+  }
+}
+
+@media (max-width: 1024px) {
+  .minimal-conference .meeting-layout {
+    .stage-layout {
+      grid-template-columns: 1fr;
+      grid-template-rows: minmax(0, 1fr) auto;
+    }
+
+    .side-rail {
+      flex-direction: row;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding-bottom: 0.25rem;
+    }
+
+    .side-rail-card {
+      width: 220px;
+      min-width: 220px;
+      height: 130px;
     }
   }
 }
